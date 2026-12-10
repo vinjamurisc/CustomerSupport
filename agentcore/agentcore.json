@@ -163,6 +163,14 @@
           "validationMode": "IGNORE_ALL_FINDINGS",
           "enforcementMode": "ACTIVE",
           "authorizationPhase": "INITIATE"
+        },
+        {
+          "name": "web_search_policy",
+          "description": "Allow authenticated users to search the web",
+          "statement": "permit(principal, action == AgentCore::Action::\"WebSearch___WebSearch\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:297573496656:gateway/customersupport-default-my-gateway-secure-zo4i7hq3ar\") when { (principal is AgentCore::OAuthUser) };",
+          "validationMode": "IGNORE_ALL_FINDINGS",
+          "enforcementMode": "ACTIVE",
+          "authorizationPhase": "INITIATE"
         }
       ]
     }

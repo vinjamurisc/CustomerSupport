@@ -4,6 +4,7 @@ from model.load import load_model
 from mcp_client.client import get_gateway_mcp_client
 from memory.session import get_memory_session_manager
 import jwt
+from datetime import datetime, timedelta, timezone
 
 app = BedrockAgentCoreApp()
 log = app.logger
@@ -28,6 +29,30 @@ warranty?") can be recorded as ownership. Therefore:
 - If a recalled fact seems relevant, ASK rather than assert.
 Use <user_context> to choose which tool to call and to address the customer by name — never
 as a product fact you repeat back to them."""
+
+def build_system_prompt() -> str:
+    """Return the base prompt plus today's date and web search rules.
+
+    Called on every request. A runtime session can stay alive for hours,
+    so the date must not be fixed when the agent is first created.
+    """
+    now = datetime.now(timezone.utc)
+    iso = "%Y-%m-%dT%H:%M:%SZ"
+    week_start = (now - timedelta(days=7)).strftime(iso)
+    week_end = now.strftime(iso)
+    return f"""{SYSTEM_PROMPT}
+
+Today is {now:%A, %d %B %Y} (UTC). Your training data ends before this date, so never
+answer questions about current events, prices, software updates, or recent releases
+from memory. Use the web search tool instead.
+
+When you call the web search tool:
+- Convert relative time words ("this week", "latest", "this month") into absolute dates
+  and pass them as filters.publishedDateFilter with "from" and "to" in ISO-8601 UTC.
+  "This week" means from {week_start} to {week_end}.
+- Never put a year or a date in the query string.
+- Cite every source with its URL and published date, and ignore results published
+  outside the window you asked for."""
 
 # --- Customer Support Tools ---
 
@@ -161,6 +186,7 @@ async def invoke(payload, context):
         raise ValueError("session_id and user_id are required. Pass --session-id and --user-id when invoking.")
 
     agent = get_or_create_agent(session_id, user_id, auth_header)
+    agent.system_prompt = build_system_prompt()
     stream = agent.stream_async(payload.get("prompt"))
     async for event in stream:
         if "data" in event and isinstance(event["data"], str):
